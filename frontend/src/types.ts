@@ -7,3 +7,9 @@ export interface Finding {
   severity: Severity;
   detail: string;
 }
+export interface Summary {
+  total: number;
+  critical: number;
+  high: number;
+  medium: number;
+}

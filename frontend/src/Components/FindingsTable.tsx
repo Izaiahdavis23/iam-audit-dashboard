@@ -1,5 +1,5 @@
 import type { Finding } from "../types"; // ../ = go up one folder to src/
-
+import { SeverityBadge } from "./SeverityBadge";
 // The "order slip": what this component needs to be handed
 interface FindingsTableProps {
   findings: Finding[];
@@ -27,7 +27,7 @@ export function FindingsTable({ findings }: FindingsTableProps) {
           <tr key={f.id}>
             <td>{f.user_name}</td>
             <td>{f.rule}</td>
-            <td>{f.severity}</td>
+     <td><SeverityBadge severity={f.severity} /></td>
             <td>{f.detail}</td>
           </tr>
         ))}
