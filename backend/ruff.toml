@@ -1,0 +1,6 @@
+# Lint settings for the backend. Python 3.9 to match the dev machine.
+target-version = "py39"
+line-length = 120
+
+[lint]
+select = ["E", "F", "W"]   # pycodestyle errors/warnings + pyflakes (unused imports, undefined names)
