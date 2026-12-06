@@ -2,42 +2,46 @@ import { useEffect, useState } from "react";
 import type { Finding, Summary } from "./types";
 import { FindingsTable } from "./Components/FindingsTable";
 import { SummaryCard } from "./Components/SummaryCard";
+import { SeverityFilter, type SeverityChoice } from "./Components/SeverityFilter";
 
 const API_URL = "http://localhost:8000"; // the kitchen's address
 
+// helper lives outside App: it doesn't need state, so it isn't rebuilt on every redraw
+function getJson(path: string) {
+  return fetch(`${API_URL}${path}`).then((res) => {
+    if (!res.ok) throw new Error(`API returned ${res.status}`);
+    return res.json(); // unwrap the plate
+  });
+}
+
 function App() {
-  // four notepads: the findings, the scoreboard, "is the waiter still gone?", and "what went wrong?"
-  const [findings, setFindings] = useState<Finding[]>([]);
-  const [summary, setSummary] = useState<Summary | null>(null); // null = not loaded yet
-  const [loading, setLoading] = useState(true);
+  const [findings, setFindings] = useState<Finding[] | null>(null); // null = not loaded yet
+  const [summary, setSummary] = useState<Summary | null>(null);
+  const [severity, setSeverity] = useState<SeverityChoice>("all"); // the lifted state
   const [error, setError] = useState<string | null>(null);
 
+  // Effect 1: the scoreboard. Fetch once ([] = no dependencies).
   useEffect(() => {
-    // one helper so we don't write the fetch + error check twice
-    const getJson = (path: string) =>
-      fetch(`${API_URL}${path}`).then((res) => {
-        if (!res.ok) throw new Error(`API returned ${res.status}`);
-        return res.json(); // unwrap the plate
-      });
+    getJson("/summary")
+      .then((data: Summary) => setSummary(data))
+      .catch((err: Error) => setError(err.message));
+  }, []);
 
-    // send both waiters at once; continue only when BOTH are back
-    Promise.all([getJson("/findings"), getJson("/summary")])
-      .then(([findingsData, summaryData]: [Finding[], Summary]) => {
-        setFindings(findingsData); // write on the notepads, which redraws
-        setSummary(summaryData);
-      })
-      .catch((err: Error) => setError(err.message)) // network down or bad status on either call
-      .finally(() => setLoading(false)); // either way, the waiters are back
-  }, []); // [] = run once, when the table is first set
+  // Effect 2: the table. Re-fetch every time severity changes ([severity]).
+  useEffect(() => {
+    const query = severity === "all" ? "" : `?severity=${severity}`;
+    getJson(`/findings${query}`)
+      .then((data: Finding[]) => setFindings(data))
+      .catch((err: Error) => setError(err.message));
+  }, [severity]);
 
-  if (loading) return <p>Loading findings…</p>;
   if (error) return <p role="alert">Could not load findings: {error}</p>;
 
   return (
     <main>
       <h1>IAM Audit Dashboard</h1>
 
-      {summary && ( // only draw the scoreboard once summary has arrived
+      {summary && ( // scoreboard always shows totals, whatever the filter
         <section
           aria-label="Findings by severity"
           style={{ display: "flex", gap: "16px", justifyContent: "center", margin: "16px 0" }}
@@ -49,8 +53,17 @@ function App() {
         </section>
       )}
 
-      <p>{findings.length} findings</p>
-      <FindingsTable findings={findings} />
+      {/* hand the dropdown the current value AND the setter */}
+      <SeverityFilter value={severity} onChange={setSeverity} />
+
+      {findings === null ? (
+        <p>Loading findings…</p>
+      ) : (
+        <>
+          <p>{findings.length} findings</p>
+          <FindingsTable findings={findings} />
+        </>
+      )}
     </main>
   );
 }
