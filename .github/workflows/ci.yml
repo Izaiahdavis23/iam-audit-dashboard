@@ -1,0 +1,55 @@
+# CI: the "robot health inspector". Runs on every push and pull request.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+  pull-requests: read   # gitleaks reads the PR's commits
+
+jobs:
+  backend:
+    name: Backend (ruff + pytest)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6      # uv can install Python 3.9, which newer runner images dropped
+        with:
+          python-version: "3.9"          # same version as the dev Mac
+          activate-environment: true
+      - run: uv pip install -r requirements.txt ruff
+      - run: ruff check .                # lint (settings in backend/ruff.toml)
+      - run: pytest -v                   # 13 tests: rules, moto fake AWS, API
+
+  frontend:
+    name: Frontend (lint + type check + build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build               # tsc -b (type check) + vite build
+
+  secrets:
+    name: Secret scan (Gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0                 # scan the full history, not just the last commit
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
